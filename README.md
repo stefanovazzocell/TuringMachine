@@ -27,7 +27,7 @@ all 20M possible game combinations to now taking under 5 seconds (on my laptop).
 Some of the optimizations used to speed things up are:
 - During game generation, make use of all available CPU cores (and merge-sort solutions)
 - During game generation, skip over known invalid solutions (ex: see `State.AddValidChoice()` and `State.NextValidChoice(...)`)
-- Use bit-masks to speedup computations (ex: see `CodeMask`)
+- Use bit-masks to speed up computations (ex: see `CodeMask`)
 - Whenever possible, precompute answers to common calculations (ex: see `newLaw(...)` handling of `Law.Mask`)
 - Whenever possible, replace maps with arrays (see `../criteria.go`)
 - Use a buffer to write games to disk efficiently (see `../solver.go`).

@@ -3,6 +3,8 @@ package game
 const (
 	// The total number of criteria cards
 	NumberOfCriterias = 48
+	// The total number of masks (i.e.: sum of the number of laws for each criteria)
+	NumberOfMasks = 179
 )
 
 var Criterias = [NumberOfCriterias]*Criteria{

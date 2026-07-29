@@ -39,22 +39,18 @@ func (cm CodeMask) Available() uint8 {
 
 // Returns all the possible codes for this mask
 func (cm CodeMask) GetAllCodes() []Code {
-	codes := make([]Code, 0, cm.Available())
-	if cm.lo != 0 {
-		for i := uint8(0); i < 64; i++ {
-			if cm.lo&0b1 == 0b1 {
-				codes = append(codes, CodeFromIndex(i))
-			}
-			cm.lo = cm.lo >> 1
-		}
+	codes := make([]Code, cm.Available())
+	i := 0
+
+	for cm.lo != 0 {
+		codes[i] = CodeFromIndex(uint8(bits.TrailingZeros64(cm.lo)))
+		i++
+		cm.lo &= cm.lo - 1
 	}
-	if cm.hi != 0 {
-		for i := uint8(0); i < 64; i++ {
-			if cm.hi&0b1 == 0b1 {
-				codes = append(codes, CodeFromIndex(i+64))
-			}
-			cm.hi = cm.hi >> 1
-		}
+	for cm.hi != 0 {
+		codes[i] = CodeFromIndex(uint8(bits.TrailingZeros64(cm.hi)) + 64)
+		i++
+		cm.hi &= cm.hi - 1
 	}
 	return codes
 }
@@ -63,20 +59,10 @@ func (cm CodeMask) GetAllCodes() []Code {
 // If no solution is found it returns an invalid code.
 func (cm CodeMask) GetCode() Code {
 	if cm.lo != 0 {
-		for i := uint8(0); i < 64; i++ {
-			if cm.lo&0b1 == 0b1 {
-				return CodeFromIndex(i)
-			}
-			cm.lo = cm.lo >> 1
-		}
+		return CodeFromIndex(uint8(bits.TrailingZeros64(cm.lo)))
 	}
 	if cm.hi != 0 {
-		for i := uint8(0); i < 64; i++ {
-			if cm.hi&0b1 == 0b1 {
-				return CodeFromIndex(i + 64)
-			}
-			cm.hi = cm.hi >> 1
-		}
+		return CodeFromIndex(uint8(bits.TrailingZeros64(cm.hi)) + 64)
 	}
 	return Code(0)
 }
@@ -84,7 +70,7 @@ func (cm CodeMask) GetCode() Code {
 // Returns CodeMask after applying a function to all the numbers
 func (s CodeMask) applyFn(fn func(c Code) bool) CodeMask {
 	// lo
-	for idx := uint8(0); idx < 64; idx++ {
+	for idx := range uint8(64) {
 		if (s.lo>>idx)&0b1 == 0b0 {
 			// Already zero, skip
 			continue
@@ -96,7 +82,7 @@ func (s CodeMask) applyFn(fn func(c Code) bool) CodeMask {
 		s.lo = s.lo & ^(0b1 << idx)
 	}
 	// hi
-	for idx := uint8(0); idx < numberOfCodes-64; idx++ {
+	for idx := range uint8(numberOfCodes - 64) {
 		if (s.hi>>idx)&0b1 == 0b0 {
 			// Already zero, skip
 			continue

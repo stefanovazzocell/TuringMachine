@@ -51,11 +51,11 @@ func (verificationCard VerificationCard) valid() bool {
 }
 
 // Returns true if the symbol code provided matches any code for this card
-func (VerificationCard VerificationCard) hasSymbol(symbol uint16) bool {
-	return verificationCardToLozenge[VerificationCard] == symbol ||
-		verificationCardToPound[VerificationCard] == symbol ||
-		verificationCardToSlash[VerificationCard] == symbol ||
-		verificationCardToCurrency[VerificationCard] == symbol
+func (verificationCard VerificationCard) hasSymbol(symbol uint16) bool {
+	return verificationCardToLozenge[verificationCard] == symbol ||
+		verificationCardToPound[verificationCard] == symbol ||
+		verificationCardToSlash[verificationCard] == symbol ||
+		verificationCardToCurrency[verificationCard] == symbol
 }
 
 // Returns the Lozenge representation of this verification card as a string

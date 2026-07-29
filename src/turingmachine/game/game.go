@@ -117,7 +117,7 @@ func GameFromCards(criteriaCards []uint8, verificationCards []uint16) (game Game
 func RandomSolvableGame(choices int, difficulty Difficulty) (game Game, err error) {
 	maxChoice := byte(MaxChoice)
 	if difficulty == EasyDifficulty {
-		maxChoice = numberOfStandardChoice
+		maxChoice = numberOfEasyChoice
 	} else if difficulty == StandardDifficulty {
 		maxChoice = numberOfStandardChoice
 	}
