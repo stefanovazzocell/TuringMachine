@@ -245,7 +245,8 @@ var laws = map[uint8]*Law{
 		square := c.Square()
 		return c.Triangle() == square && square == c.Circle()
 	}),
-	120: newLaw(120, 85, "a double number", fnHasPair),
+	// Duplicate of law #82
+	// 120: newLaw(120, 85, "a double number", fnHasPair),
 	121: newLaw(121, 49, "no repetition", fnNoRepeats),
 
 	122: newLaw(122, 15, "no sequence of numbers in ascending or descending order", func(c Code) bool {
@@ -304,10 +305,10 @@ var laws = map[uint8]*Law{
 	138: newLaw(138, 78, "□ > 4", func(c Code) bool {
 		return c.Square() > 4
 	}),
-
-	139: newLaw(139, 56, "△ < □", func(c Code) bool {
-		return c.Triangle() < c.Square()
-	}),
+    // Duplicate of law #94
+	// 139: newLaw(139, 56, "△ < □", func(c Code) bool {
+	//	return c.Triangle() < c.Square()
+	// }),
 	140: newLaw(140, 65, "△ < ○", func(c Code) bool {
 		return c.Triangle() < c.Circle()
 	}),
@@ -321,10 +322,16 @@ var laws = map[uint8]*Law{
 	143: newLaw(143, 82, "○ > 4", func(c Code) bool {
 		return c.Circle() > 4
 	}),
-
-	144: newLaw(144, 83, "□ < △", func(c Code) bool {
-		return c.Square() < c.Triangle()
+    // Duplicate of law #92
+	// 144: newLaw(144, 83, "□ < △", func(c Code) bool {
+	//	return c.Square() < c.Triangle()
+	//}),
+    
+	// Probably missed law / verificator. TODO: Fix verificator ID.
+    145: newLaw(145, -1, "3 numbers in ascending order", func(c Code) bool {
+		return fnSequenceAscending(c) == 2
 	}),
+
 }
 
 // Helper that returns true if a given number is a multiple of another
