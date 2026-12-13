@@ -2,6 +2,7 @@ package game_test
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"strconv"
@@ -16,7 +17,7 @@ func TestGameReadWrite(t *testing.T) {
 
 	for choices := 4; choices <= 6; choices++ {
 		for range numGames {
-			original, err := game.RandomSolvableGame(choices, game.HardDifficulty)
+			original, err := game.RandomSolvableGame(context.Background(), choices, game.HardDifficulty)
 			if err != nil {
 				t.Fatalf("Failed to generate random game: %v", err)
 			}
@@ -44,7 +45,7 @@ func TestGameGetCards(t *testing.T) {
 
 	for choices := 4; choices <= 6; choices++ {
 		for range numGames {
-			original, err := game.RandomSolvableGame(choices, game.HardDifficulty)
+			original, err := game.RandomSolvableGame(context.Background(), choices, game.HardDifficulty)
 			if err != nil {
 				t.Fatalf("Failed to generate random game: %v", err)
 			}
@@ -216,7 +217,7 @@ func TestRandomSolvableGame(t *testing.T) {
 				games := make([]game.Game, numberOfGamesPerCombination)
 				var err error
 				for i := range numberOfGamesPerCombination {
-					games[i], err = game.RandomSolvableGame(choices, difficulty)
+					games[i], err = game.RandomSolvableGame(context.Background(), choices, difficulty)
 					if err != nil {
 						t.Fatalf("Got error during generation: %v", err)
 					}
@@ -233,6 +234,24 @@ func TestRandomSolvableGame(t *testing.T) {
 			})
 		}
 	}
+
+	t.Run("InvalidChoices", func(t *testing.T) {
+		t.Parallel()
+		for _, choices := range []int{-1, 0, 1, 2, 3, 7, 100} {
+			if _, err := game.RandomSolvableGame(context.Background(), choices, game.HardDifficulty); !errors.Is(err, game.ErrInvalidChoices) {
+				t.Errorf("RandomSolvableGame(%d) err = %v, want %v", choices, err, game.ErrInvalidChoices)
+			}
+		}
+	})
+
+	t.Run("CanceledContext", func(t *testing.T) {
+		t.Parallel()
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel()
+		if _, err := game.RandomSolvableGame(ctx, 4, game.HardDifficulty); !errors.Is(err, context.Canceled) {
+			t.Errorf("RandomSolvableGame(canceled) err = %v, want %v", err, context.Canceled)
+		}
+	})
 }
 
 func TestGameString(t *testing.T) {

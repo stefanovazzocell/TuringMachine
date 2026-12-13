@@ -1,7 +1,9 @@
 package store_test
 
 import (
+	"context"
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"io"
 	"math/rand"
@@ -89,7 +91,7 @@ func validateAllGamesInStore(s *store.Store, t *testing.T) {
 func spotCheckGamesInStoreByDifficulty(s *store.Store, t *testing.T, difficulty game.Difficulty, choices int, n int) {
 	var found bool
 	for range n {
-		g, err := game.RandomSolvableGame(choices, difficulty)
+		g, err := game.RandomSolvableGame(context.Background(), choices, difficulty)
 		if err != nil {
 			t.Fatalf("Error from RandomSolvableGame(%d, %d): %v",
 				choices, difficulty, err)
@@ -168,7 +170,12 @@ func TestCreateStore(t *testing.T) {
 		t.Fatalf("Failed to create second store: %v", err)
 	}
 	// Try to retrieve some stats
-	startB, endB := storeB.GameRangeByChoices(0)
+	startB, endB := storeB.GameRangeByChoices(-1)
+	if startB != 0 || endB != 0 {
+		t.Errorf("Expected [0, 0) for negative choices, instead got [%d, %d)",
+			startB, endB)
+	}
+	startB, endB = storeB.GameRangeByChoices(0)
 	if startB+endB != 0 {
 		t.Errorf("There should be more than 0 games with no choices, instead got %d",
 			endB-startB)
@@ -212,12 +219,24 @@ func TestCreateStore(t *testing.T) {
 		t.Errorf("Expected a valid game, instead got (%s, %v)",
 			g.Debug(), err)
 	}
+	if _, err = storeX.GetRandomGameInRange(startX, startX); !errors.Is(err, store.ErrEmptyRange) {
+		t.Errorf("Expected ErrEmptyRange for empty range, got %v", err)
+	}
+	if _, err = storeX.GetRandomGameInRangeWithDifficulty(context.Background(), startX, startX, game.HardDifficulty); !errors.Is(err, store.ErrEmptyRange) {
+		t.Errorf("Expected ErrEmptyRange for empty range with difficulty, got %v", err)
+	}
+	canceledCtx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err = storeX.GetRandomGameInRangeWithDifficulty(canceledCtx, startX, endX, game.HardDifficulty); !errors.Is(err, context.Canceled) {
+		t.Errorf("Expected context.Canceled for canceled context, got %v", err)
+	}
 	if err = storeX.Close(); err != nil {
 		t.Errorf("Failed to close storeX: %v", err)
 	}
 }
 
 func BenchmarkGet(b *testing.B) {
+	ctx := context.Background()
 	store, cleanup, err := getStore()
 	defer cleanup()
 	if err != nil {
@@ -252,7 +271,7 @@ func BenchmarkGet(b *testing.B) {
 			b.Run("Hard", func(b *testing.B) {
 				var err error
 				for range b.N {
-					_, err = store.GetRandomGameInRangeWithDifficulty(start, games, game.HardDifficulty)
+					_, err = store.GetRandomGameInRangeWithDifficulty(ctx, start, games, game.HardDifficulty)
 					if err != nil {
 						b.Fatal(err)
 					}
@@ -261,7 +280,7 @@ func BenchmarkGet(b *testing.B) {
 			b.Run("Standard", func(b *testing.B) {
 				var err error
 				for range b.N {
-					_, err = store.GetRandomGameInRangeWithDifficulty(start, games, game.StandardDifficulty)
+					_, err = store.GetRandomGameInRangeWithDifficulty(ctx, start, games, game.StandardDifficulty)
 					if err != nil {
 						b.Fatal(err)
 					}
@@ -270,7 +289,7 @@ func BenchmarkGet(b *testing.B) {
 			b.Run("Easy", func(b *testing.B) {
 				var err error
 				for range b.N {
-					_, err = store.GetRandomGameInRangeWithDifficulty(start, games, game.EasyDifficulty)
+					_, err = store.GetRandomGameInRangeWithDifficulty(ctx, start, games, game.EasyDifficulty)
 					if err != nil {
 						b.Fatal(err)
 					}
@@ -281,17 +300,17 @@ func BenchmarkGet(b *testing.B) {
 		b.Run("RandomSolvableGame", func(b *testing.B) {
 			b.Run("Hard", func(b *testing.B) {
 				for range b.N {
-					game.RandomSolvableGame(6, game.HardDifficulty)
+					game.RandomSolvableGame(ctx, 6, game.HardDifficulty)
 				}
 			})
 			b.Run("Standard", func(b *testing.B) {
 				for range b.N {
-					game.RandomSolvableGame(6, game.StandardDifficulty)
+					game.RandomSolvableGame(ctx, 6, game.StandardDifficulty)
 				}
 			})
 			b.Run("Easy", func(b *testing.B) {
 				for range b.N {
-					game.RandomSolvableGame(6, game.EasyDifficulty)
+					game.RandomSolvableGame(ctx, 6, game.EasyDifficulty)
 				}
 			})
 		})
@@ -329,7 +348,7 @@ func BenchmarkGet(b *testing.B) {
 			b.Run("Hard", func(b *testing.B) {
 				b.RunParallel(func(p *testing.PB) {
 					for p.Next() {
-						_, err = store.GetRandomGameInRangeWithDifficulty(start, games, game.HardDifficulty)
+						_, err = store.GetRandomGameInRangeWithDifficulty(ctx, start, games, game.HardDifficulty)
 						if err != nil {
 							b.Fatal(err)
 						}
@@ -339,7 +358,7 @@ func BenchmarkGet(b *testing.B) {
 			b.Run("Standard", func(b *testing.B) {
 				b.RunParallel(func(p *testing.PB) {
 					for p.Next() {
-						_, err = store.GetRandomGameInRangeWithDifficulty(start, games, game.StandardDifficulty)
+						_, err = store.GetRandomGameInRangeWithDifficulty(ctx, start, games, game.StandardDifficulty)
 						if err != nil {
 							b.Fatal(err)
 						}
@@ -349,7 +368,7 @@ func BenchmarkGet(b *testing.B) {
 			b.Run("Easy", func(b *testing.B) {
 				b.RunParallel(func(p *testing.PB) {
 					for p.Next() {
-						_, err = store.GetRandomGameInRangeWithDifficulty(start, games, game.EasyDifficulty)
+						_, err = store.GetRandomGameInRangeWithDifficulty(ctx, start, games, game.EasyDifficulty)
 						if err != nil {
 							b.Fatal(err)
 						}
@@ -362,21 +381,21 @@ func BenchmarkGet(b *testing.B) {
 			b.Run("Hard", func(b *testing.B) {
 				b.RunParallel(func(p *testing.PB) {
 					for p.Next() {
-						game.RandomSolvableGame(6, game.HardDifficulty)
+						game.RandomSolvableGame(ctx, 6, game.HardDifficulty)
 					}
 				})
 			})
 			b.Run("Standard", func(b *testing.B) {
 				b.RunParallel(func(p *testing.PB) {
 					for p.Next() {
-						game.RandomSolvableGame(6, game.StandardDifficulty)
+						game.RandomSolvableGame(ctx, 6, game.StandardDifficulty)
 					}
 				})
 			})
 			b.Run("Easy", func(b *testing.B) {
 				b.RunParallel(func(p *testing.PB) {
 					for p.Next() {
-						game.RandomSolvableGame(6, game.EasyDifficulty)
+						game.RandomSolvableGame(ctx, 6, game.EasyDifficulty)
 					}
 				})
 			})

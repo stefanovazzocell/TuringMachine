@@ -1,6 +1,7 @@
 package store
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -21,9 +22,11 @@ const (
 var (
 	// Error returned when the Store file has the wrong size
 	ErrInvalidFile = errors.New("the file size is not valid")
-	// Error returned when we exceeded the threashold of retries for a random
+	// Error returned when we exceeded the threshold of retries for a random
 	// game search
 	ErrMaxRetries = errors.New("too many failed tries")
+	// Error returned when a requested game range is empty
+	ErrEmptyRange = errors.New("empty game range")
 )
 
 // A database for valid games
@@ -110,7 +113,7 @@ func (store *Store) GetGame(idx int64) (game.Game, error) {
 // choices.
 // Returns [0, 0] if an invalid number of choices was passed
 func (store *Store) GameRangeByChoices(choices int) (start, end int64) {
-	if choices == 0 || choices > game.MaxNumberOfChoicesPerGame {
+	if choices <= 0 || choices > game.MaxNumberOfChoicesPerGame {
 		return
 	}
 	if choices > 1 {
@@ -127,21 +130,33 @@ func (store *Store) NumberOfGames() int64 {
 
 // Returns a random game in a given range [start, end)
 func (store *Store) GetRandomGameInRange(start, end int64) (game.Game, error) {
+	if end <= start {
+		return game.Game{}, ErrEmptyRange
+	}
 	return store.GetGame(start + rand.Int63n(end-start))
 }
 
 // Returns a random game in a range with a given difficulty
-func (store *Store) GetRandomGameInRangeWithDifficulty(start, end int64, difficulty game.Difficulty) (game.Game, error) {
-	game, err := store.GetGame(start + rand.Int63n(end-start))
-	maxTries := RandomGameMaxRetries
-	for err == nil && game.Difficulty() != difficulty && maxTries > 0 {
-		game, err = store.GetGame(start + rand.Int63n(end-start))
-		maxTries--
+func (store *Store) GetRandomGameInRangeWithDifficulty(ctx context.Context, start, end int64, difficulty game.Difficulty) (game.Game, error) {
+	if end <= start {
+		return game.Game{}, ErrEmptyRange
 	}
-	if maxTries == 0 {
-		err = ErrMaxRetries
+	if ctx == nil {
+		ctx = context.Background()
 	}
-	return game, err
+	for range RandomGameMaxRetries {
+		if err := ctx.Err(); err != nil {
+			return game.Game{}, err
+		}
+		g, err := store.GetGame(start + rand.Int63n(end-start))
+		if err != nil {
+			return g, err
+		}
+		if g.Difficulty() == difficulty {
+			return g, nil
+		}
+	}
+	return game.Game{}, ErrMaxRetries
 }
 
 // Closes the store underlying file

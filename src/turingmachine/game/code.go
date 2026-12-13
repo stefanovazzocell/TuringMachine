@@ -113,17 +113,17 @@ func (code Code) Incr() Code {
 
 // Returns the value for the triangle (left-most) number in the range [1,5]
 func (code Code) Triangle() uint8 {
-	return uint8(code>>triangleSwift) & digitMask
+	return uint8((code >> triangleSwift) & Code(digitMask))
 }
 
 // Returns the value for the square (middle) number in the range [1,5]
 func (code Code) Square() uint8 {
-	return uint8(code>>squareSwift) & digitMask
+	return uint8((code >> squareSwift) & Code(digitMask))
 }
 
 // Returns the value for the circle (right-most) number in the range [1,5]
 func (code Code) Circle() uint8 {
-	return uint8(code) & digitMask
+	return uint8(code & Code(digitMask))
 }
 
 // Returns the sum of all the numbers in this code

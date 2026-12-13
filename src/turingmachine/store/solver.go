@@ -36,12 +36,12 @@ func solve(filename string) (err error) {
 	wg := sync.WaitGroup{}
 	wg.Add(game.MaxChoice)
 	start := time.Now()
-	for i := range game.MaxChoice {
-		go func(i int) {
+	for i := range game.Choice(game.MaxChoice) {
+		go func(i game.Choice) {
 			// Init the solver
 			solvers[i] = newSolver()
 			// Setup the first game state
-			state := game.StateFromGame(game.Game{game.Choice(i + 1)})
+			state := game.StateFromGame(game.Game{i + 1})
 			// Solve all games from this starting point
 			solvers[i].solveNext(state)
 			// Sort the solutions in this solver
@@ -64,7 +64,7 @@ func solve(filename string) (err error) {
 
 	// Store solutions
 	start = time.Now()
-	file, err := os.OpenFile(filename, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0644)
+	file, err := os.OpenFile(filename, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 	if err != nil {
 		return err
 	}

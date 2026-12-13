@@ -26,7 +26,7 @@ type CodeMask struct {
 // Returns true if a code is green in this mask
 func (cm CodeMask) Check(code Code) bool {
 	idx := code.GetIndex()
-	if idx <= 64 {
+	if idx < 64 {
 		return (cm.lo>>idx)&0b1 == 0b1
 	}
 	return (cm.hi>>(idx-64))&0b1 == 0b1

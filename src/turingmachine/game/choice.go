@@ -47,15 +47,15 @@ type Choice uint8
 func ChoiceFromCriteriaVerifier(criteria uint8, verifier uint16) (choice Choice, ok bool) {
 	choice = nextCriteria[BlankChoice]
 	// Find the first Choice with the given criteria
-	for choice <= MaxChoice && choice.Criteria().Id != criteria {
+	for choice != BlankChoice && choice <= MaxChoice && choice.Criteria().Id != criteria {
 		choice = nextCriteria[choice]
 	}
-	if choice > MaxChoice {
+	if choice == BlankChoice || choice > MaxChoice {
 		return
 	}
 	// Find the matching law
 	for {
-		if choice > MaxChoice || choice.Criteria().Id != criteria {
+		if choice == BlankChoice || choice > MaxChoice || choice.Criteria().Id != criteria {
 			return
 		}
 

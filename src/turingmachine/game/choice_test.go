@@ -147,3 +147,15 @@ func TestNextCriteria(t *testing.T) {
 		}
 	}
 }
+
+func TestChoiceFromCriteriaVerifierInvalid(t *testing.T) {
+	t.Parallel()
+
+	for _, criteria := range []uint8{0, game.NumberOfCriterias + 1, 99, 255} {
+		choice, ok := game.ChoiceFromCriteriaVerifier(criteria, 447)
+		if ok || choice != game.BlankChoice {
+			t.Errorf("ChoiceFromCriteriaVerifier(%d, 447) = (%d, %v), want (BlankChoice, false)",
+				criteria, choice, ok)
+		}
+	}
+}

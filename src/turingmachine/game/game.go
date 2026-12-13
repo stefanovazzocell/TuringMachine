@@ -1,6 +1,7 @@
 package game
 
 import (
+	"context"
 	"errors"
 	"io"
 	"log/slog"
@@ -12,8 +13,11 @@ import (
 )
 
 const (
-	// The maximum number of choices per game
+	// The minimum and maximum number of choices per solvable random game
+	MinNumberOfChoicesPerGame = 4
 	MaxNumberOfChoicesPerGame = 6
+	// Maximum number of attempts for RandomSolvableGame before giving up
+	MaxRandomGameAttempts = 1_000_000
 	// https://en.wikipedia.org/wiki/Base32#Crockford's_Base32
 	base32encode = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 	// When we generate user-facing unique IDs for a given game we want to make
@@ -39,7 +43,9 @@ var (
 	ErrGameNoUniqueSolution     = errors.New("the game does not have a unique solution")
 	ErrGameHasRedundant         = errors.New("the game has a redundant card")
 
-	ErrGameStringLength = errors.New("a game string is always 9 bytes long")
+	ErrGameStringLength    = errors.New("a game string is always 9 bytes long")
+	ErrInvalidChoices      = errors.New("choices must be between 4 and 6")
+	ErrMaxAttemptsExceeded = errors.New("max attempts exceeded generating random game")
 )
 
 var (
@@ -49,12 +55,10 @@ var (
 
 func init() {
 	// Default decode
-	for i, b := range base32encode {
-		base32decode[b] = uint64(i)
-	}
-	// Decode lower-case
-	for i, b := range strings.ToLower(base32encode) {
-		base32decode[b] = uint64(i)
+	lowerBase32 := strings.ToLower(base32encode)
+	for i := range uint64(len(base32encode)) {
+		base32decode[base32encode[i]] = i
+		base32decode[lowerBase32[i]] = i
 	}
 	// Other non-zero special decodings from
 	// https://en.wikipedia.org/wiki/Base32#Crockford's_Base32
@@ -113,8 +117,14 @@ func GameFromCards(criteriaCards []uint8, verificationCards []uint16) (game Game
 }
 
 // Generates a random solvable game with choices of a given difficulty.
-// NOTE: choices MUST be in the range [4, 6] otherwise the function panics
-func RandomSolvableGame(choices int, difficulty Difficulty) (game Game, err error) {
+// choices must be in the range [4, 6].
+func RandomSolvableGame(ctx context.Context, choices int, difficulty Difficulty) (game Game, err error) {
+	if choices < MinNumberOfChoicesPerGame || choices > MaxNumberOfChoicesPerGame {
+		return Game{}, ErrInvalidChoices
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	maxChoice := byte(MaxChoice)
 	if difficulty == EasyDifficulty {
 		maxChoice = numberOfEasyChoice
@@ -122,18 +132,23 @@ func RandomSolvableGame(choices int, difficulty Difficulty) (game Game, err erro
 		maxChoice = numberOfStandardChoice
 	}
 	var u64 uint64
-	for {
+	for i := range MaxRandomGameAttempts {
+		if i&1023 == 0 {
+			if err = ctx.Err(); err != nil {
+				return Game{}, err
+			}
+		}
 		u64 = rand.Uint64()
 		game = Game{
-			Choice(byte(u64)%maxChoice + 1),
-			Choice(byte(u64>>8)%maxChoice + 1),
-			Choice(byte(u64>>16)%maxChoice + 1),
-			Choice(byte(u64>>24)%maxChoice + 1),
+			Choice(byte(u64&0xff)%maxChoice + 1),
+			Choice(byte((u64>>8)&0xff)%maxChoice + 1),
+			Choice(byte((u64>>16)&0xff)%maxChoice + 1),
+			Choice(byte((u64>>24)&0xff)%maxChoice + 1),
 		}
 		if choices >= 5 {
-			game[4] = Choice(byte(u64>>32)%maxChoice + 1)
+			game[4] = Choice(byte((u64>>32)&0xff)%maxChoice + 1)
 			if choices == 6 {
-				game[5] = Choice(byte(u64>>40)%maxChoice + 1)
+				game[5] = Choice(byte((u64>>40)&0xff)%maxChoice + 1)
 			}
 		}
 		// Check...
@@ -157,6 +172,7 @@ func RandomSolvableGame(choices int, difficulty Difficulty) (game Game, err erro
 		}
 		return
 	}
+	return Game{}, ErrMaxAttemptsExceeded
 }
 
 // Reads the (idx-1)th game from a reader
