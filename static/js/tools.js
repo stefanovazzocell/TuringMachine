@@ -81,7 +81,7 @@ function store_tools_state() {
                 type: "solution",
                 code: el.querySelector(".solution_code").textContent,
                 result: el.querySelector(".solution_result").textContent,
-                class: (el.classList.contains("green") ? "green": "orange")
+                class: (el.querySelector(".solution_result").classList.contains("green") ? "green" : "orange")
             })
         }
     })

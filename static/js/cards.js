@@ -194,9 +194,9 @@ async function update_cards_language() {
             if (i >= cardEls.length) break
             cardEls[i].style.backgroundImage = get_card_image_url(criterias[i])
         }
+        // Waits for the images to load
+        await wait_all_card_image_load(criterias)
     }
-    // Waits for the images to load
-    await wait_all_card_image_load(game.criterias)
 }
 
 /**
@@ -272,26 +272,29 @@ verifyDialogEl.querySelector(".close_btn").addEventListener("click", (e)=>{
 verifyProposalVerifyEl.addEventListener("click", async (e)=>{
     e.preventDefault()
     show_spinner()
-    lock_last_round()
-    const game = load_game()
-    if (game === null) {
-        show_alert("Error checking the verifier", 3)
-        return
+    try {
+        lock_last_round()
+        const game = load_game()
+        if (game === null) {
+            show_alert("Error checking the verifier", 3)
+            return
+        }
+        const request = verify_game(
+            load_law(verifyDialogEl.dataset.card),
+            verifyDialogEl.dataset.proposal)
+        verifyBtnEl.classList.add("disabled")
+        const response = await request
+        if (response === false) {
+            show_alert("Error checking the verifier", 3)
+        } else {
+            set_last_proposal_solution(
+                verifyDialogEl.dataset.card, response["check"])
+        }
+        verifyDialogEl.close()
+    } finally {
+        verifyBtnEl.classList.remove("disabled")
+        hide_spinner()
     }
-    const request = verify_game(
-        load_law(verifyDialogEl.dataset.card),
-        verifyDialogEl.dataset.proposal)
-    verifyBtnEl.classList.add("disabled")
-    const response = await request
-    if (response === false) {
-        show_alert("Error checking the verifier", 3)
-    } else {
-        set_last_proposal_solution(
-            verifyDialogEl.dataset.card,response["check"])
-    }
-    verifyBtnEl.classList.remove("disabled")
-    verifyDialogEl.close()
-    hide_spinner()
 })
 
 /**
