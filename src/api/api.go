@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -11,6 +12,13 @@ import (
 
 	"github.com/stefanovazzocell/TuringMachine/src/turingmachine/store"
 )
+
+func writeJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(v)
+}
 
 // An API for turingmachine
 type api struct {
@@ -55,7 +63,7 @@ func NewApi(server *http.Server, config apiConfig) (a *api, err error) {
 
 	// Register routes and set http handler
 	a.registerRoutes()
-	server.Handler = a.mux
+	server.Handler = a.corsMiddleware(a.mux)
 	return
 }
 
@@ -96,11 +104,13 @@ func (a api) AwaitInterrupt() {
 		syscall.SIGHUP,
 		syscall.SIGINT,
 		syscall.SIGQUIT,
+		syscall.SIGTERM,
 	)
+	defer signal.Stop(signalChan)
 
-	<-signalChan
+	sig := <-signalChan
 	slog.Info("Interrupt received",
-		"interrupt", (<-signalChan).String())
+		"interrupt", sig.String())
 }
 
 // Shuts down the http server and closes the store

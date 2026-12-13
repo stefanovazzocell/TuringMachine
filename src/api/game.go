@@ -1,7 +1,8 @@
 package api
 
 import (
-	"encoding/json"
+	"context"
+	"errors"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -30,7 +31,7 @@ func writeGameResponse(w http.ResponseWriter, g game.Game) {
 	}
 	criteriaCards, verificationCards, laws := g.GetCards()
 
-	_ = json.NewEncoder(w).Encode(GameResponse{
+	writeJSON(w, http.StatusOK, GameResponse{
 		Id:        g.String(),
 		Code:      code.String(),
 		Criterias: criteriaCards,
@@ -47,24 +48,24 @@ func (a *api) handleGetGame(w http.ResponseWriter, r *http.Request) {
 		a.handleGetGameById(w, query.Get("id"))
 		return
 	}
-	a.handleGetGameRandom(w, query)
+	a.handleGetGameRandom(w, r.Context(), query)
 }
 
 // Returns the number of choices requested or -1 on error.
-// Choices must be in the range [2,6]
+// Choices must be in the range [4, 6]
 func getChoicesCount(choices string) (c int) {
 	if len(choices) != 1 {
 		return -1
 	}
 	c = int(choices[0] - '0')
-	if c < 2 || c > 6 {
+	if c < game.MinNumberOfChoicesPerGame || c > game.MaxNumberOfChoicesPerGame {
 		return -1
 	}
 	return c
 }
 
 // Handles GET /api/game?difficulty=1&choices=5
-func (a *api) handleGetGameRandom(w http.ResponseWriter, query url.Values) {
+func (a *api) handleGetGameRandom(w http.ResponseWriter, ctx context.Context, query url.Values) {
 	// Try to identify the criterias/choices range
 	var choices int = 6
 	if query.Has("choices") {
@@ -97,12 +98,12 @@ func (a *api) handleGetGameRandom(w http.ResponseWriter, query url.Values) {
 		// If it's a hard problem try to look it up in the DB first as those are
 		// the most likely to get a hit.
 		if difficulty == game.HardDifficulty {
-			g, err = a.store.GetRandomGameInRangeWithDifficulty(start, end, difficulty)
+			g, err = a.store.GetRandomGameInRangeWithDifficulty(ctx, start, end, difficulty)
 		}
 		// If the difficulty is easy/medium or we hit the max number of retries
 		// in searching for a hard game, generate a random one now.
-		if difficulty != game.HardDifficulty || err == store.ErrMaxRetries {
-			g, err = game.RandomSolvableGame(choices, difficulty)
+		if difficulty != game.HardDifficulty || errors.Is(err, store.ErrMaxRetries) || errors.Is(err, store.ErrEmptyRange) {
+			g, err = game.RandomSolvableGame(ctx, choices, difficulty)
 		}
 	} else {
 		g, err = a.store.GetRandomGameInRange(start, end)

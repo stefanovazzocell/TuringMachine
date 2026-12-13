@@ -1,7 +1,6 @@
 package api
 
 import (
-	"encoding/json"
 	"net/http"
 	"strconv"
 
@@ -38,7 +37,7 @@ func (a *api) handleVerify(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	_ = json.NewEncoder(w).Encode(VerifyResponse{
+	writeJSON(w, http.StatusOK, VerifyResponse{
 		Check: valid,
 	})
 }
